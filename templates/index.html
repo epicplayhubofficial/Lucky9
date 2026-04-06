@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Lucky 9</title>
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<style>
+body{background:#0b3d0b;color:white;text-align:center;font-family:Arial}
+.container{margin-top:40px}
+.cards img{width:90px;margin:5px}
+button{padding:10px 20px;margin:5px;background:gold;border:none;border-radius:5px}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Lucky 9</h1>
+
+<input id="room" placeholder="Room">
+<button onclick="join()">Join</button>
+
+<h3 id="status"></h3>
+
+<div id="game" style="display:none;">
+<h2>Your Cards</h2>
+<div id="myCards" class="cards"></div>
+
+<button id="hitBtn" onclick="hit()">Hit</button>
+<button id="fightBtn" onclick="fight()">Fight</button>
+
+<h2>Opponent Cards</h2>
+<div id="enemyCards" class="cards"></div>
+
+<h2 id="winner"></h2>
+</div>
+
+</div>
+
+<script>
+var socket = io();
+var room="";
+var player="";
+
+function join(){
+room=document.getElementById("room").value;
+socket.emit("join",{room:room});
+}
+
+socket.on("player_assign", d=>{
+player = d.player;
+})
+
+socket.on("waiting",()=>status("Waiting..."));
+socket.on("start",()=>{
+status("Game Started!");
+document.getElementById("game").style.display="block";
+});
+
+socket.on("full",()=>status("Room full"));
+
+function status(t){document.getElementById("status").innerHTML=t}
+
+function cardBack(){return "https://deckofcardsapi.com/static/img/back.png"}
+function cardImage(c){return "https://deckofcardsapi.com/static/img/"+c+".png"}
+
+function startGame(){socket.emit("start_game",{room:room})}
+function hit(){socket.emit("hit",{room:room,player:player})}
+function fight(){socket.emit("fight",{room:room,player:player})}
+
+socket.on("initial_cards",d=>{
+startGame();
+renderBacks(d.p1_count, d.p2_count);
+});
+
+function renderBacks(c1,c2){
+let my="",enemy="";
+let myCount = player==="p1"?c1:c2;
+let enCount = player==="p1"?c2:c1;
+
+for(let i=0;i<myCount;i++) my+="<img src='"+cardBack()+"'>";
+for(let i=0;i<enCount;i++) enemy+="<img src='"+cardBack()+"'>";
+
+document.getElementById("myCards").innerHTML=my;
+document.getElementById("enemyCards").innerHTML=enemy;
+}
+
+socket.on("card_drawn",d=>{
+let isMe = d.player === player;
+let target = isMe ? "myCards" : "enemyCards";
+
+document.getElementById(target).innerHTML += "<img src='"+cardBack()+"'>";
+});
+
+socket.on("reveal",d=>{
+let my = player==="p1"?d.p1_cards:d.p2_cards;
+let enemy = player==="p1"?d.p2_cards:d.p1_cards;
+
+let myHTML="", enemyHTML="";
+
+my.forEach(c=>myHTML+="<img src='"+cardImage(c.code)+"'>");
+enemy.forEach(c=>enemyHTML+="<img src='"+cardImage(c.code)+"'>");
+
+document.getElementById("myCards").innerHTML=myHTML;
+document.getElementById("enemyCards").innerHTML=enemyHTML;
+
+document.getElementById("winner").innerHTML=d.winner;
+
+document.getElementById("hitBtn").disabled=true;
+document.getElementById("fightBtn").disabled=true;
+});
+</script>
+
+</body>
+</html>
